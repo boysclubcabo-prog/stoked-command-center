@@ -117,12 +117,21 @@ button:hover{opacity:.85}
 .form-group{display:flex;flex-direction:column;gap:4px}
 .form-label{font-size:12px;color:var(--muted);font-weight:500}
 /* log entries */
-.log-entry{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:10px}
-.log-date{font-size:11px;color:var(--muted);margin-bottom:4px}
-.log-text{font-size:13px;line-height:1.6;white-space:pre-wrap}
-.log-delete{float:right;background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:0;line-height:1}
-.log-delete:hover{color:var(--red)}
-.add-log-box{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px}
+.log-entry{background:var(--bg3);border:1px solid var(--border);border-left-width:3px;border-radius:8px;padding:12px 14px;margin-bottom:10px;cursor:pointer;transition:background .1s}
+.log-entry:hover{background:var(--bg2)}
+.log-entry-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.log-tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;padding:2px 7px;border-radius:10px}
+.log-date{font-size:11px;color:var(--muted);flex:1}
+.log-actions{display:flex;gap:4px}
+.log-btn{background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;padding:2px 5px;border-radius:4px;line-height:1}
+.log-btn:hover{color:var(--text);background:var(--bg2)}
+.log-text{font-size:13px;line-height:1.65;white-space:pre-wrap;color:var(--text)}
+.log-edit-area{width:100%;min-height:60px;background:var(--bg2);border:1px solid var(--accent);border-radius:6px;padding:8px;font-size:13px;color:var(--text);resize:vertical;font-family:inherit;line-height:1.6}
+.log-edit-area:focus{outline:none}
+.add-log-box{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px}
+.log-type-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.log-type-btn{padding:3px 10px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;font-weight:600;cursor:pointer;transition:all .12s}
+.log-type-btn.active,.log-type-btn:hover{border-color:currentColor}
 /* brotherhood pull */
 .brotherhood-pull{background:rgba(47,129,247,.08);border:1px solid rgba(47,129,247,.25);border-radius:8px;padding:14px;margin-bottom:16px}
 .brotherhood-pull h4{font-size:13px;color:var(--accent);margin-bottom:10px}
@@ -244,7 +253,7 @@ button:hover{opacity:.85}
       <div class="detail-tab" data-tab="family">Family</div>
       <div class="detail-tab" data-tab="personality">Personality</div>
       <div class="detail-tab" data-tab="brotherhood">Brotherhood</div>
-      <div class="detail-tab" data-tab="log">Coach Log</div>
+      <div class="detail-tab" data-tab="log">Coach Log <span id="logCount" style="font-size:10px;opacity:.6"></span></div>
     </div>
 
     <!-- PROFILE TAB -->
@@ -454,8 +463,16 @@ button:hover{opacity:.85}
     <!-- LOG TAB -->
     <div class="tab-pane" id="tab-log">
       <div class="add-log-box" style="margin-bottom:16px">
-        <textarea id="newLogText" placeholder="Add a coach note, observation, win, concern…" style="min-height:70px;background:transparent;border:none;padding:0;margin-bottom:8px"></textarea>
-        <div style="display:flex;justify-content:flex-end">
+        <div class="log-type-row" id="logTypeRow">
+          <button class="log-type-btn active" data-type="Session" style="color:#2f81f7">Session</button>
+          <button class="log-type-btn" data-type="Win" style="color:#3fb950">Win</button>
+          <button class="log-type-btn" data-type="Concern" style="color:#f85149">Concern</button>
+          <button class="log-type-btn" data-type="Milestone" style="color:#8957e5">Milestone</button>
+          <button class="log-type-btn" data-type="Note" style="color:#8b949e">Note</button>
+        </div>
+        <textarea id="newLogText" placeholder="What happened this session? Any wins, struggles, breakthroughs…" style="width:100%;min-height:90px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:13px;color:var(--text);resize:vertical;font-family:inherit;line-height:1.6;box-sizing:border-box" id="newLogText"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+          <span style="font-size:11px;color:var(--muted)">Cmd/Ctrl + Enter to save</span>
           <button class="btn-primary btn-sm" id="addLogBtn">Add Entry</button>
         </div>
       </div>
@@ -1070,6 +1087,30 @@ async function loadBrotherhoodData(email) {
 }
 
 // ── Coach Log ──────────────────────────────────────────────────────
+const LOG_TAG_COLORS = {
+  Session:   { bg:'rgba(47,129,247,.15)',  text:'#79b8ff',  border:'#2f81f7' },
+  Win:       { bg:'rgba(63,185,80,.15)',   text:'#56d364',  border:'#3fb950' },
+  Concern:   { bg:'rgba(248,81,73,.15)',   text:'#ff7b72',  border:'#f85149' },
+  Milestone: { bg:'rgba(137,87,229,.15)',  text:'#bc8cff',  border:'#8957e5' },
+  Note:      { bg:'rgba(139,148,158,.12)', text:'#8b949e',  border:'#4d5566' },
+};
+
+let activeLogType = 'Session';
+document.getElementById('logTypeRow').addEventListener('click', e => {
+  const btn = e.target.closest('.log-type-btn');
+  if (!btn) return;
+  document.querySelectorAll('.log-type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  activeLogType = btn.dataset.type;
+});
+
+document.getElementById('newLogText').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    document.getElementById('addLogBtn').click();
+  }
+});
+
 let logUnsub = null;
 function loadLog(studentId) {
   if (logUnsub) { logUnsub(); logUnsub = null; }
@@ -1077,19 +1118,56 @@ function loadLog(studentId) {
   container.innerHTML = '<div style="color:var(--muted);font-size:13px">Loading…</div>';
   const q = query(collection(db,'crm_students',studentId,'log'), orderBy('createdAt','desc'));
   logUnsub = onSnapshot(q, snap => {
-    if (snap.empty) { container.innerHTML='<div style="color:var(--muted);font-size:13px">No entries yet.</div>'; return; }
+    document.getElementById('logCount').textContent = snap.size ? `(${snap.size})` : '';
+    if (snap.empty) { container.innerHTML='<div style="color:var(--muted);font-size:13px;padding:8px 0">No entries yet — add your first note above.</div>'; return; }
     container.innerHTML = snap.docs.map(d => {
       const entry = d.data();
-      const dateStr = entry.createdAt ? new Date(entry.createdAt.toMillis()).toLocaleString() : '';
-      return `<div class="log-entry" data-log-id="${d.id}">
-        <div class="log-date">${dateStr}<button class="log-delete" data-del="${d.id}" title="Delete">×</button></div>
-        <div class="log-text">${entry.text||''}</div>
+      const type = entry.type || 'Note';
+      const c = LOG_TAG_COLORS[type] || LOG_TAG_COLORS.Note;
+      const dateStr = entry.createdAt ? new Date(entry.createdAt.toMillis()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) : '';
+      const updatedStr = entry.updatedAt && entry.updatedAt?.toMillis?.() !== entry.createdAt?.toMillis?.() ? ' · edited' : '';
+      return `<div class="log-entry" data-log-id="${d.id}" style="border-left-color:${c.border}">
+        <div class="log-entry-header">
+          <span class="log-tag" style="background:${c.bg};color:${c.text}">${type}</span>
+          <span class="log-date">${dateStr}${updatedStr}</span>
+          <div class="log-actions">
+            <button class="log-btn" data-edit="${d.id}" title="Edit">✏️</button>
+            <button class="log-btn" data-del="${d.id}" title="Delete">🗑</button>
+          </div>
+        </div>
+        <div class="log-text" id="lt-${d.id}">${(entry.text||'').replace(/</g,'&lt;')}</div>
       </div>`;
     }).join('');
+
     container.querySelectorAll('[data-del]').forEach(btn =>
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
         if (!confirm('Delete this entry?')) return;
         await deleteDoc(doc(db,'crm_students',currentStudentId,'log',btn.dataset.del));
+      })
+    );
+
+    container.querySelectorAll('[data-edit]').forEach(btn =>
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        const id = btn.dataset.edit;
+        const textEl = document.getElementById('lt-'+id);
+        if (!textEl) return;
+        const current = textEl.textContent;
+        const area = document.createElement('textarea');
+        area.className = 'log-edit-area';
+        area.value = current;
+        textEl.replaceWith(area);
+        area.focus();
+        btn.textContent = '✓';
+        btn.title = 'Save';
+        btn.dataset.saving = id;
+        delete btn.dataset.edit;
+        btn.addEventListener('click', async () => {
+          const newText = area.value.trim();
+          if (!newText) return;
+          await updateDoc(doc(db,'crm_students',currentStudentId,'log',id), { text: newText, updatedAt: serverTimestamp() });
+        }, { once: true });
       })
     );
   });
@@ -1098,9 +1176,18 @@ function loadLog(studentId) {
 document.getElementById('addLogBtn').addEventListener('click', async () => {
   const text = document.getElementById('newLogText').value.trim();
   if (!text || !currentStudentId) return;
-  await addDoc(collection(db,'crm_students',currentStudentId,'log'), { text, createdAt: serverTimestamp() });
-  document.getElementById('newLogText').value = '';
-  showToast('Entry added');
+  const btn = document.getElementById('addLogBtn');
+  btn.disabled = true;
+  try {
+    await addDoc(collection(db,'crm_students',currentStudentId,'log'), {
+      text,
+      type: activeLogType,
+      createdAt: serverTimestamp()
+    });
+    document.getElementById('newLogText').value = '';
+    showToast('Entry added');
+  } catch(e) { showToast('Error: ' + e.message); }
+  btn.disabled = false;
 });
 
 // ── Delete student ─────────────────────────────────────────────────
